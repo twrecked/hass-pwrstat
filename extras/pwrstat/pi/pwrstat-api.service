@@ -1,0 +1,21 @@
+[Unit]
+Description=Read-only pwrstat-compatible HTTP API
+Wants=pwrstat-telemetry.service
+After=pwrstat-telemetry.service
+
+[Service]
+DynamicUser=yes
+Environment=PWRSTAT_LISTEN=127.0.0.1:5002
+Environment=PWRSTAT_ALLOW_ARGS=
+EnvironmentFile=-/etc/default/pwrstat-pi
+ExecStart=/usr/bin/python3 /usr/local/lib/pwrstat-pi/pwrstat_pi.py serve --listen ${PWRSTAT_LISTEN} $PWRSTAT_ALLOW_ARGS
+Restart=on-failure
+RestartSec=3s
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+InaccessiblePaths=-/run/pwrstat-driver -/run/nut
+RestrictAddressFamilies=AF_UNIX AF_INET
+
+[Install]
+WantedBy=multi-user.target
