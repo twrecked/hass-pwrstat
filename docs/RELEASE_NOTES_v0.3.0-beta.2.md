@@ -23,7 +23,12 @@ Version `0.3.0-beta.2` introduces a lightweight, standalone USB daemon setup for
 ### 3. Existing Docker / x86 PowerPanel Deployments Unchanged
 * The existing Docker wrapper in `extras/pwrstat/` for systems running CyberPower PowerPanel for Linux remains fully supported and unchanged. Users with existing setups do not need to alter their configuration.
 
-### 4. Version Synchronization
+### 4. CI / Validation Workflows
+* Added GitHub Actions workflows for continuous integration validation:
+  * **HACS Validation** (`.github/workflows/hacs.yaml`): Validates custom integration repository standards via `hacs/action` with `brands` ignored.
+  * **Hassfest Validation** (`.github/workflows/hassfest.yaml`): Validates manifest, translation strings, and component structure via official `home-assistant/actions/hassfest`.
+
+### 5. Version Synchronization
 * Synchronized integration version strings across `custom_components/pwrstat/manifest.json`, `custom_components/pwrstat/__init__.py`, and `README.md` documentation badges to `0.3.0-beta.2`.
 
 ---
