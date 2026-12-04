@@ -1,0 +1,19 @@
+[Unit]
+Description=pwrstat local UPS telemetry collector
+Wants=pwrstat-driver.service
+After=pwrstat-driver.service
+
+[Service]
+User=nut
+Group=nut
+RuntimeDirectory=pwrstat-telemetry
+RuntimeDirectoryMode=0755
+UMask=0022
+ExecStart=/usr/bin/python3 /usr/local/lib/pwrstat-pi/pwrstat_pi.py collect
+Restart=always
+RestartSec=3s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX

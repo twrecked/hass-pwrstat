@@ -19,7 +19,7 @@ from .const import (
 )
 from .coordinator import PwrStatCoordinator
 
-__version__ = "0.3.0-alpha.1"
+__version__ = "0.3.0-beta.2"
 
 _LOGGER = logging.getLogger(__name__)
 

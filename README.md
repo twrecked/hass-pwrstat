@@ -1,7 +1,7 @@
 # CyberPower pwrstat Home Assistant Integration
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge)](https://github.com/hacs/integration)
-![Version](https://img.shields.io/badge/version-0.3.0--alpha.1-blue.svg?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-0.3.0--beta.2-blue.svg?style=for-the-badge)
 
 A Home Assistant integration to monitor CyberPower UPS devices via the lightweight `pwrstat-api` wrapper.
 
@@ -16,6 +16,7 @@ A Home Assistant integration to monitor CyberPower UPS devices via the lightweig
 * **Dynamic Device Info**: Automatically discovers and displays your UPS model name and firmware version in the Home Assistant Device Registry.
 * **UI Config & Options Flow**: Configure and reconfigure polling intervals and URLs directly from the UI with connection validation.
 * **Lightweight Docker Wrapper**: Bundled under `extras/pwrstat/` using host socket mounts.
+* **Raspberry Pi Native Service (No Docker)**: Bundled under `extras/pwrstat/pi/` for Raspberry Pi OS systems where CyberPower PowerPanel or Docker are not desired or supported.
 
 ---
 
@@ -34,11 +35,16 @@ A Home Assistant integration to monitor CyberPower UPS devices via the lightweig
 | **Utility Power** | Binary Sensor | `power` | On / Off | `On` when utility power is normal |
 | **Low Battery** | Binary Sensor | `battery` | On / Off | `On` when battery is below 35% |
 
+> **Note on Load and Energy on Standby UPS Models:**
+> Some consumer standby UPS units (such as CyberPower ST Series models) report load solely as a percentage and do not measure real power (Watts). On such models, `Load Percent` will report the percentage, while `Load` (Watts) and cumulative `Energy` (kWh) remain unpopulated rather than synthesizing unmeasured or estimated Watt values.
+
 ---
 
 ## Requirements
 
-The integration connects to an instance of `pwrstat-api` running on the machine physically connected via USB to your UPS. See [Running the Docker API](#running-the-docker-api) below.
+The integration connects to an instance of `pwrstat-api` running on the machine physically connected via USB to your UPS. You can run either:
+* **Docker API wrapper** on x86/Linux hosts running CyberPower PowerPanel (`extras/pwrstat/`). See [Running the Docker API](#running-the-docker-api).
+* **Native Raspberry Pi service** on Raspberry Pi OS without Docker or PowerPanel (`extras/pwrstat/pi/`). See [Running on Raspberry Pi](#running-on-raspberry-pi-no-docker).
 
 ---
 
@@ -106,6 +112,16 @@ curl http://127.0.0.1:5002/pwrstat
 ```
 
 See [extras/pwrstat/README.md](extras/pwrstat/README.md) for full documentation and volume mounting details.
+
+---
+
+## Running on Raspberry Pi (No Docker)
+
+For Raspberry Pi OS setups where CyberPower's proprietary PowerPanel daemon is not available or desired, a standalone native daemon setup is provided under `extras/pwrstat/pi/`.
+
+It leverages the packaged NUT `usbhid-ups` driver directly (without needing `upsd` or `upsmon`) and exposes the identical read-only `/pwrstat` JSON endpoint over port `5002`.
+
+See [extras/pwrstat/pi/README.md](extras/pwrstat/pi/README.md) for full installation and systemd service instructions.
 
 ---
 

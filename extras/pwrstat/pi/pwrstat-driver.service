@@ -1,0 +1,18 @@
+[Unit]
+Description=pwrstat CyberPower USB driver
+StartLimitIntervalSec=0
+
+[Service]
+User=nut
+Group=nut
+RuntimeDirectory=pwrstat-driver
+RuntimeDirectoryMode=0750
+Environment=NUT_STATEPATH=/run/pwrstat-driver
+Environment=NUT_ALTPIDPATH=/run/pwrstat-driver
+ExecStart=/lib/nut/usbhid-ups -F -s pwrstat -x port=auto -x vendorid=0764 -x productid=0501
+Restart=always
+RestartSec=3s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK

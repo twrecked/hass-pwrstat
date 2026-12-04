@@ -1,3 +1,8 @@
+0.3.0-beta.2:
+  Add standalone Raspberry Pi USB daemon (extras/pwrstat/pi) using packaged NUT usbhid-ups driver without Docker, upsd, or upsmon.
+  Expose read-only, cached /pwrstat endpoint compatible with Home Assistant integration on Raspberry Pi OS.
+  Support percentage-only UPS load reports without synthesizing unmeasured Watts or kWh.
+  Synchronize integration version across manifest.json, __init__.py, and documentation.
 0.3.0-beta.1:
   Rename Power binary sensor to Utility Power.
   Explicitly set default entity IDs for sensors and binary sensors.

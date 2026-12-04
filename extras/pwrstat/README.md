@@ -4,6 +4,8 @@ This lightweight REST API wraps CyberPower's `pwrstat` utility and serves UPS st
 
 Rather than bundling proprietary `.deb` packages inside the image, this container uses volume mounts to access the host's installed `pwrstat` binary and its IPC communication sockets.
 
+For Raspberry Pi OS without CyberPower PowerPanel, see the [read-only USB service](pi/README.md).
+
 ---
 
 ## Prerequisites
