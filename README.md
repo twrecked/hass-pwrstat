@@ -1,7 +1,7 @@
 # CyberPower pwrstat Home Assistant Integration
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge)](https://github.com/hacs/integration)
-![Version](https://img.shields.io/badge/version-0.3.0--beta.2-blue.svg?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-0.3.0--beta.3-blue.svg?style=for-the-badge)
 
 A Home Assistant integration to monitor CyberPower UPS devices via the lightweight `pwrstat-api` wrapper.
 
@@ -36,7 +36,7 @@ A Home Assistant integration to monitor CyberPower UPS devices via the lightweig
 | **Low Battery** | Binary Sensor | `battery` | On / Off | `On` when battery is below 35% |
 
 > **Note on Load and Energy on Standby UPS Models:**
-> Some consumer standby UPS units (such as CyberPower ST Series models) report load solely as a percentage and do not measure real power (Watts). On such models, `Load Percent` will report the percentage, while `Load` (Watts) and cumulative `Energy` (kWh) remain unpopulated rather than synthesizing unmeasured or estimated Watt values.
+> When the API reports load percentage but no measured watts, `Load Percent` remains available, while `Load` (W) and `Energy` (kWh) are unavailable. A measured `0 W` remains valid. Energy totals are retained through telemetry gaps and restarts, but no energy is added across gaps.
 
 ---
 
@@ -67,10 +67,10 @@ Clone the repository and run the install script:
 
 ```bash
 # Preview operations
-./install /path/to/homeassistant/config
+./scripts/install /path/to/homeassistant/config
 
 # Execute installation
-./install go /path/to/homeassistant/config
+./scripts/install go /path/to/homeassistant/config
 ```
 
 Restart Home Assistant.
@@ -78,6 +78,8 @@ Restart Home Assistant.
 ### Method 3: Manual Copy
 
 Copy the `custom_components/pwrstat` directory into your Home Assistant `/config/custom_components/` directory and restart Home Assistant.
+
+Upgrading from `0.2.1`? See the [0.3.0 beta.3 upgrade notes](docs/RELEASE_NOTES_v0.3.0-beta.3.md#upgrading) for entity and automation changes.
 
 ---
 
