@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 import logging
+from math import isfinite
 import re
 from typing import Any
 
@@ -25,7 +26,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.restore_state import RestoreEntity
+from homeassistant.helpers.restore_state import ExtraStoredData, RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util, slugify
 
@@ -39,6 +40,10 @@ from .const import (
 from .coordinator import PwrStatCoordinator
 
 _LOGGER = logging.getLogger(__name__)
+_LOAD_WATTS = re.compile(
+    r"([0-9]+(?:\.[0-9]+)?)\s*W(?:atts?)?(?:\s*\([0-9]+\s*%\))?",
+    re.IGNORECASE,
+)
 
 
 def _parse_first_int(value: Any) -> int | None:
@@ -61,6 +66,14 @@ def _parse_first_float(value: Any) -> float | None:
         return float(first_token)
     except (ValueError, IndexError):
         return None
+
+
+def _parse_load_watts(value: Any) -> float | None:
+    """Parse a measured watt reading, not a percentage or rating."""
+    if not isinstance(value, str) or not (match := _LOAD_WATTS.fullmatch(value.strip())):
+        return None
+    watts = float(match[1])
+    return watts if isfinite(watts) else None
 
 
 def _parse_load_percent(value: Any) -> int | None:
@@ -94,7 +107,7 @@ SENSORS: list[PwrStatSensorDescription] = [
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0,
         suffix="Load",
-        convert=_parse_first_int,
+        convert=_parse_load_watts,
     ),
     PwrStatSensorDescription(
         key="Load Percent",
@@ -258,12 +271,17 @@ class PwrStatSensor(CoordinatorEntity[PwrStatCoordinator], SensorEntity):
     @property
     def available(self) -> bool:
         """Return True if entity is available."""
+        if not super().available or not self.coordinator.data:
+            return False
+
         lookup_key = "Load" if self.entity_description.key == "Load Percent" else self.entity_description.key
-        return (
-            super().available
-            and self.coordinator.data is not None
-            and lookup_key in self.coordinator.data
-        )
+        if lookup_key not in self.coordinator.data:
+            return False
+
+        if self.entity_description.key in {"Load", "Load Percent"}:
+            return self.native_value is not None
+
+        return True
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
@@ -275,6 +293,26 @@ class PwrStatSensor(CoordinatorEntity[PwrStatCoordinator], SensorEntity):
             attribute: self.coordinator.data.get(attribute, "not available")
             for attribute in self.entity_description.extra_attributes
         }
+
+
+def _parse_restored_energy(value: Any) -> float | None:
+    """Accept only finite, nonnegative saved totals."""
+    try:
+        total = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return total if isfinite(total) and total >= 0 else None
+
+
+@dataclass(frozen=True)
+class PwrStatEnergyExtraStoredData(ExtraStoredData):
+    """Extra stored data for PwrStatEnergySensor."""
+
+    energy_accumulator: float
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return a dict representation of the extra data."""
+        return {"energy_accumulator": self.energy_accumulator}
 
 
 class PwrStatEnergySensor(CoordinatorEntity[PwrStatCoordinator], RestoreEntity, SensorEntity):
@@ -306,26 +344,42 @@ class PwrStatEnergySensor(CoordinatorEntity[PwrStatCoordinator], RestoreEntity, 
         self._last_calc_time: datetime | None = None
         self._last_power: float | None = None
 
+    @property
+    def extra_restore_state_data(self) -> PwrStatEnergyExtraStoredData:
+        """Return entity specific state data to be restored."""
+        return PwrStatEnergyExtraStoredData(self._energy_accumulator)
+
     async def async_added_to_hass(self) -> None:
         """Restore state on startup."""
         await super().async_added_to_hass()
 
-        last_state = await self.async_get_last_state()
-        if last_state and last_state.state not in (STATE_UNKNOWN, STATE_UNAVAILABLE):
-            try:
-                self._energy_accumulator = float(last_state.state)
-                self._attr_native_value = round(self._energy_accumulator, 4)
-                _LOGGER.debug(
-                    "%s: restored energy state: %.4f kWh",
-                    self.entity_id,
-                    self._energy_accumulator,
-                )
-            except (ValueError, TypeError):
-                self._energy_accumulator = 0.0
-        else:
-            self._energy_accumulator = 0.0
+        restored_energy: float | None = None
 
-        self._last_calc_time = dt_util.utcnow()
+        if extra_data := await self.async_get_last_extra_data():
+            restored_energy = _parse_restored_energy(
+                extra_data.as_dict().get("energy_accumulator")
+            )
+
+        if restored_energy is None:
+            last_state = await self.async_get_last_state()
+            if last_state and last_state.state not in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+                restored_energy = _parse_restored_energy(last_state.state)
+
+        self._energy_accumulator = restored_energy if restored_energy is not None else 0.0
+        _LOGGER.debug(
+            "%s: restored energy accumulator: %.4f kWh",
+            self.entity_id,
+            self._energy_accumulator,
+        )
+
+        self._last_calc_time = None
+        self._last_power = None
+
+    def _current_watts(self) -> float | None:
+        """Read watts only from a successful poll, not retained stale data."""
+        if not super().available or not self.coordinator.data:
+            return None
+        return _parse_load_watts(self.coordinator.data.get("Load"))
 
     @callback
     def _handle_coordinator_update(self) -> None:
@@ -335,23 +389,24 @@ class PwrStatEnergySensor(CoordinatorEntity[PwrStatCoordinator], RestoreEntity, 
         )
 
         now = dt_util.utcnow()
+        current_watts = self._current_watts()
 
-        if self.coordinator.data and "Load" in self.coordinator.data:
-            current_watts = _parse_first_float(self.coordinator.data["Load"])
-            if current_watts is not None and self._last_calc_time is not None:
+        if current_watts is not None:
+            if self._last_power is not None and self._last_calc_time is not None:
                 elapsed_seconds = (now - self._last_calc_time).total_seconds()
                 # Protect against negative time or huge jumps after prolonged downtime (>1 hour)
                 if 0 < elapsed_seconds <= 3600:
-                    power_watts = self._last_power if self._last_power is not None else current_watts
-                    added_kwh = (power_watts * elapsed_seconds) / 3_600_000.0
-                    self._energy_accumulator += max(0.0, added_kwh)
-                    self._attr_native_value = round(self._energy_accumulator, 4)
+                    added_kwh = self._last_power * (elapsed_seconds / 3_600_000.0)
+                    total = self._energy_accumulator + added_kwh
+                    if isfinite(total):
+                        self._energy_accumulator = total
 
-                self._last_power = current_watts
-            elif current_watts is not None:
-                self._last_power = current_watts
+            self._last_power = current_watts
+            self._last_calc_time = now
+        else:
+            self._last_power = None
+            self._last_calc_time = None
 
-        self._last_calc_time = now
         self.async_write_ha_state()
 
     @property
@@ -361,5 +416,5 @@ class PwrStatEnergySensor(CoordinatorEntity[PwrStatCoordinator], RestoreEntity, 
 
     @property
     def available(self) -> bool:
-        """Return True if coordinator is available."""
-        return super().available and self.coordinator.data is not None and "Load" in self.coordinator.data
+        """Return True if coordinator is available and reporting watts."""
+        return self._current_watts() is not None
