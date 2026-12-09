@@ -37,6 +37,6 @@ fi
 
 echo "Publishing ${TAG} on branch ${TARGET_BRANCH} to GitHub..."
 cd "${REPO_ROOT}"
-env -u GH_TOKEN gh release create "${TAG}"   --target "${TARGET_BRANCH}"   --title "version ${TITLE_VER}"   --notes-file "${NOTES_FILE}"   "${EXTRA_FLAGS[@]}"
+gh release create "${TAG}"   --target "${TARGET_BRANCH}"   --title "version ${TITLE_VER}"   --notes-file "${NOTES_FILE}"   "${EXTRA_FLAGS[@]}"
 
 echo "Successfully published ${TAG} on ${TARGET_BRANCH}!"

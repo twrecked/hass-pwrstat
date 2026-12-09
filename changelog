@@ -1,3 +1,6 @@
+0.3.0-beta.3:
+  Support percentage-only UPS units by distinguishing 0 W from missing watts: Load (W) and Energy (kWh) report unavailable while Load Percent remains active.
+  Prevent energy accumulation across telemetry gaps and preserve cumulative kWh totals across restarts via extra restore state data.
 0.3.0-beta.2:
   Add standalone Raspberry Pi USB daemon (extras/pwrstat/pi) using packaged NUT usbhid-ups driver without Docker, upsd, or upsmon.
   Expose read-only, cached /pwrstat endpoint compatible with Home Assistant integration on Raspberry Pi OS.
